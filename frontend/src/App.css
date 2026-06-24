@@ -1,0 +1,235 @@
+/* Global Styles */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #f5f7fa;
+}
+
+a {
+  text-decoration: none;
+  color: inherit;
+}
+
+button {
+  font-family: inherit;
+}
+
+/* Dashboard Container */
+.dashboard-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: linear-gradient(135deg, #0f0f0f 0%, #1a1a1a 100%);
+}
+
+/* Dashboard Content */
+.dashboard-content {
+  flex: 1;
+  padding: 40px 20px;
+}
+
+.dashboard-inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.dashboard-content h1 {
+  font-size: 2.5em;
+  color: #fff;
+  margin-bottom: 10px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.welcome-text {
+  font-size: 1.3em;
+  color: #aaa;
+  margin-bottom: 40px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.welcome-text .username {
+  color: #81B64C;
+  font-weight: 700;
+}
+
+/* Dashboard Cards Grid */
+.dashboard-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 25px;
+  margin-top: 40px;
+}
+
+.card {
+  background: linear-gradient(135deg, #2d2d2d 0%, #252525 100%);
+  padding: 40px 30px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition: all 0.3s ease;
+  cursor: pointer;
+  border: 1px solid #3d3d3d;
+}
+
+.card:hover {
+  transform: translateY(-8px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  border-color: #81B64C;
+  background: linear-gradient(135deg, #353535 0%, #2d2d2d 100%);
+}
+
+.card h3 {
+  font-size: 1.4em;
+  color: #fff;
+  margin-bottom: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+}
+
+.card h3 svg {
+  width: 28px;
+  height: 28px;
+  color: #81B64C;
+  stroke: #81B64C;
+  stroke-width: 2;
+}
+
+.card p {
+  color: #aaa;
+  font-size: 0.95em;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .dashboard-header {
+    padding: 15px 20px;
+  }
+
+  .dashboard-logo {
+    font-size: 1.3em;
+  }
+
+  .dashboard-logo svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .btn-logout {
+    padding: 8px 16px;
+    font-size: 0.9em;
+  }
+
+  .dashboard-content {
+    padding: 40px 20px;
+  }
+
+  .dashboard-content h1 {
+    font-size: 2em;
+  }
+
+  .welcome-text {
+    font-size: 1.1em;
+  }
+
+  .dashboard-cards {
+    gap: 20px;
+  }
+
+  .card {
+    padding: 30px 20px;
+  }
+
+  .card h3 {
+    font-size: 1.2em;
+  }
+}
+
+@media (max-width: 480px) {
+  .dashboard-header {
+    flex-direction: column;
+    gap: 15px;
+    padding: 15px 10px;
+  }
+
+  .dashboard-logo {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .dashboard-content {
+    padding: 30px 15px;
+  }
+
+  .dashboard-content h1 {
+    font-size: 1.6em;
+  }
+
+  .welcome-text {
+    font-size: 1em;
+  }
+
+  .dashboard-cards {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+
+  .card {
+    padding: 25px 15px;
+  }
+
+  .card h3 {
+    font-size: 1.1em;
+  }
+}
+
+/* Utility Classes */
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.mt-2 {
+  margin-top: 0.5rem;
+}
+
+.mt-4 {
+  margin-top: 1rem;
+}
+
+.mt-6 {
+  margin-top: 1.5rem;
+}
+
+@keyframes App-logo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

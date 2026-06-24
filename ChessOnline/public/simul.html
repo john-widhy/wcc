@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simul Exhibition - Chess</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.5.0/socket.io.js"></script>
+    <link rel="stylesheet"
+      href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
+   <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #0a0a0a; color: #fff; padding: 20px; }
+        .header { background: linear-gradient(135deg, #667eea, #764ba2); padding: 20px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { color: #FFD700; }
+        .mode-selector { text-align: center; margin-bottom: 20px; display: flex; gap: 10px; justify-content: center; }
+        .mode-btn { padding: 15px 30px; border: 2px solid #667eea; background: #1a1a1a; color: #fff; border-radius: 8px; cursor: pointer; font-size: 1.1em; transition: all 0.3s; }
+        .mode-btn:hover, .mode-btn.active { background: #667eea; border-color: #FFD700; }
+        .boards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 20px; }
+        .board-card { background: #1a1a1a; border: 2px solid #667eea; border-radius: 8px; padding: 15px; cursor: pointer; transition: all 0.3s; }
+        .board-card:hover { border-color: #FFD700; transform: translateY(-5px); }
+        .board-card.selected { border-color: #FFD700; box-shadow: 0 0 20px rgba(255, 215, 0, 0.3); }
+        .board-info { display: flex; justify-content: space-between; margin-bottom: 10px; padding: 10px; background: #0a0a0a; border-radius: 6px; }
+        .mini-board { width: 300px; margin: 10px auto; }
+        .board-timers { font-family: 'Courier New', monospace; text-align: center; font-size: 1.3em; padding: 12px; background: #0a0a0a; border-radius: 6px; margin: 10px 0; font-weight: bold; }
+        .timer-white { color: #fff; }
+        .timer-black { color: #000; background: #fff; padding: 2px 10px; border-radius: 4px; }
+        .timer-active { animation: timerGlow 1s infinite; }
+        @keyframes timerGlow { 0%, 100% { box-shadow: 0 0 5px rgba(97, 218, 251, 0.5); } 50% { box-shadow: 0 0 20px rgba(97, 218, 251, 0.8); } }
+        .carousel-controls { text-align: center; margin: 20px 0; padding: 15px; background: #1a1a1a; border-radius: 8px; }
+        .carousel-controls button { padding: 10px 20px; margin: 0 10px; background: #667eea; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 1.1em; }
+        .carousel-controls button:hover { background: #764ba2; }
+        .carousel-controls span { font-size: 1.2em; font-weight: bold; color: #FFD700; }
+        #myGameBoard { display: none; text-align: center; margin-top: 20px; }
+        #myGameBoard h2 { color: #FFD700; margin-bottom: 20px; font-size: 1.5em; }
+        #myGameBoard .game-board { width: 550px; margin: 20px auto; }
+        #myGameTimers { font-family: 'Courier New', monospace; font-size: 2em; padding: 15px; background: #1a1a1a; border-radius: 8px; border: 2px solid #FFD700; display: inline-block; margin-bottom: 20px; }
+        .waiting-message { text-align: center; color: #FFD700; margin-top: 20px; font-size: 1.3em; animation: blink 1s infinite; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .resign-btn { padding: 12px 40px; background: #f44336; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 1.1em; margin-top: 20px; }
+        .resign-btn:hover { background: #d32f2f; }
+        .move-indicator { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; }
+        .move-indicator.white-turn { background: #fff; box-shadow: 0 0 10px rgba(255,255,255,0.8); }
+        .move-indicator.black-turn { background: #000; border: 1px solid #fff; box-shadow: 0 0 10px rgba(255,255,255,0.8); }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div><h1>♚ Simultaneous Exhibition</h1><p>Master: <strong id="masterName">WIDHYSIGMA</strong></p></div>
+        <div><p>Active Boards: <strong id="activeBoards">0</strong></p></div>
+    </div>
+    <div class="mode-selector">
+        <button class="mode-btn active" id="watchModeBtn" onclick="switchMode('watch')">👀 Tonton Pertandingan</button>
+        <button class="mode-btn" id="playModeBtn" onclick="switchMode('play')">🎮 Ikut Bermain</button>
+    </div>
+    <div id="watchMode">
+        <div class="carousel-controls">
+            <button onclick="previousBoard()">◀ Sebelumnya</button>
+            <span id="boardIndicator">Board 0/0</span>
+            <button onclick="nextBoard()">Selanjutnya ▶</button>
+        </div>
+        <div class="boards-grid" id="boardsContainer"><p style="text-align: center; color: #888;">Menunggu simul dimulai...</p></div>
+    </div>
+    <div id="playMode" style="display: none;">
+        <div class="waiting-message" id="waitingMessage">⏳ Mengirim permintaan ke Master...</div>
+        <div id="myGameBoard">
+            <h2 id="gameOpponent">Bermain melawan WIDHYSIGMA</h2>
+            <div id="myGameTimers"><span class="move-indicator white-turn" id="turnIndicator"></span>⬜ <span id="whiteTimerDisplay">60:00</span> | ⬛ <span id="blackTimerDisplay">10:00</span></div>
+            <div class="game-board" id="myBoard"></div>
+            <button class="resign-btn" onclick="resignGame()">🏳️ Menyerah</button>
+        </div>
+    </div>
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+    <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.2/chess.js"></script>
+    <script>
+        const socket = io();
+        let currentBoards = [], selectedBoardIndex = 0, boardInstances = {}, myBoard = null, myGame = new Chess(), myBoardId = null, myColor = null, currentMode = 'watch', mySelectedSquare = null;
+        let watchTimersInterval = null, myGameTimerInterval = null, myWhiteTime = 3600000, myBlackTime = 600000, myLastMoveTime = null, myCurrentTurn = 'w';
+        
+        socket.emit('joinSimulSpectator');
+        
+        socket.on('simulState', function(data) {
+            $('#masterName').text(data.masterName); $('#activeBoards').text(data.boards.length);
+            currentBoards = data.boards; renderBoards(); updateCarousel(); startWatchTimers();
+        });
+        
+        function startWatchTimers() {
+            if (watchTimersInterval) clearInterval(watchTimersInterval);
+            watchTimersInterval = setInterval(() => {
+                currentBoards.forEach(board => {
+                    if (board.status === 'active') {
+                        const td = document.getElementById(`timers-${board.boardId}`);
+                        if (td && board.whiteTime > 0 && board.blackTime > 0) td.innerHTML = `<span class="timer-white ${board.turn==='w'?'timer-active':''}">⬜ ${formatTime(board.whiteTime)}</span><span class="timer-black ${board.turn==='b'?'timer-active':''}">⬛ ${formatTime(board.blackTime)}</span>`;
+                    }
+                });
+            }, 1000);
+        }
+        
+        function switchMode(mode) {
+            currentMode = mode;
+            if (mode === 'watch') {
+                $('#watchMode').show(); $('#playMode').hide();
+                $('#watchModeBtn').addClass('active'); $('#playModeBtn').removeClass('active');
+                startWatchTimers();
+            } else {
+                $('#watchMode').hide(); $('#playMode').show();
+                $('#playModeBtn').addClass('active'); $('#watchModeBtn').removeClass('active');
+                if (watchTimersInterval) clearInterval(watchTimersInterval);
+                $('#waitingMessage').show();
+                const nickname = localStorage.getItem('chessNickname') || 'Player';
+                socket.emit('requestSimulBoard', { nickname: nickname });
+            }
+        }
+        
+        function renderBoards() {
+            $('#boardsContainer').empty();
+            Object.keys(boardInstances).forEach(k => { try { boardInstances[k].destroy(); } catch(e) {} });
+            boardInstances = {};
+            if (!currentBoards.length) { $('#boardsContainer').html('<p style="text-align:center;color:#888;">Belum ada board aktif</p>'); return; }
+            currentBoards.forEach((board, index) => {
+                $('#boardsContainer').append(`<div class="board-card ${index===selectedBoardIndex?'selected':''}" id="board-${board.boardId}" onclick="selectBoard(${index})"><div class="board-info"><strong>${board.whitePlayer} vs ${board.blackPlayer}</strong><span><span class="move-indicator ${board.turn==='w'?'white-turn':'black-turn'}"></span>${board.turn==='w'?'Putih':'Hitam'}</span></div><div class="mini-board" id="miniBoard-${board.boardId}"></div><div class="board-timers" id="timers-${board.boardId}"><span class="timer-white ${board.turn==='w'?'timer-active':''}">⬜ ${formatTime(board.whiteTime)}</span><span class="timer-black ${board.turn==='b'?'timer-active':''}">⬛ ${formatTime(board.blackTime)}</span></div><div style="text-align:center;margin-top:10px;color:#888;">Langkah: ${board.moveCount}</div></div>`);
+                setTimeout(() => { try { boardInstances[board.boardId] = Chessboard(`miniBoard-${board.boardId}`, { position: board.fen, draggable: false, orientation: board.turn==='w'?'white':'black', pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png' }); } catch(e) {} }, 200);
+            });
+        }
+        
+        function selectBoard(i) { selectedBoardIndex = i; $('.board-card').removeClass('selected'); $(`.board-card:eq(${i})`).addClass('selected'); updateCarousel(); const el = $(`.board-card:eq(${i})`); if(el.length) el[0].scrollIntoView({behavior:'smooth',block:'center'}); }
+        function previousBoard() { if(!currentBoards.length) return; selectedBoardIndex = (selectedBoardIndex-1+currentBoards.length)%currentBoards.length; selectBoard(selectedBoardIndex); }
+        function nextBoard() { if(!currentBoards.length) return; selectedBoardIndex = (selectedBoardIndex+1)%currentBoards.length; selectBoard(selectedBoardIndex); }
+        function updateCarousel() { $('#boardIndicator').text(`Board ${currentBoards.length>0?selectedBoardIndex+1:0}/${currentBoards.length}`); }
+        
+        socket.on('waitingSimulApproval', function() { $('#waitingMessage').show().text('⏳ Menunggu master menyetujui...'); });
+        socket.on('simulRequestRejected', function(data) { alert('❌ Permintaan ditolak'); switchMode('watch'); });
+        
+        socket.on('simulBoardStart', function(data) {
+            $('#waitingMessage').hide(); $('#myGameBoard').show();
+            $('#gameOpponent').text(`⚔️ Bermain melawan ${data.opponent}`);
+            myBoardId = data.boardId; myColor = data.color;
+            myWhiteTime = data.timeControl.white; myBlackTime = data.timeControl.black;
+            myLastMoveTime = Date.now(); myCurrentTurn = 'w';
+            myGame = new Chess(); myGame.load(data.fen);
+            if (myBoard) { try { myBoard.destroy(); } catch(e) {} }
+            mySelectedSquare = null;
+            myBoard = Chessboard('myBoard', {
+                position: data.fen, draggable: true, orientation: 'black',
+                onDragStart: function(source, piece) { mySelectedSquare = null; clearMyHighlights(); if (piece.search(/^w/) !== -1 || myGame.turn() !== 'b') return false; return true; },
+                onDrop: function(source, target) { mySelectedSquare = null; clearMyHighlights(); return handleMyMove(data.sessionId, data.boardId, source, target); },
+                onClick: function(square) {
+                    if (myGame.turn() !== 'b') return;
+                    if (!mySelectedSquare) { const piece = myGame.get(square); if (piece && piece.color === 'b') { mySelectedSquare = square; $('#myBoard .square-'+square).css('box-shadow','inset 0 0 20px #FFD700').css('border','3px solid #FFD700'); } }
+                    else { if (square === mySelectedSquare) { mySelectedSquare = null; clearMyHighlights(); } else { const result = handleMyMove(data.sessionId, data.boardId, mySelectedSquare, square); if (result === 'snapback') { mySelectedSquare = null; clearMyHighlights(); const piece = myGame.get(square); if (piece && piece.color === 'b') { mySelectedSquare = square; $('#myBoard .square-'+square).css('box-shadow','inset 0 0 20px #FFD700').css('border','3px solid #FFD700'); } } else { mySelectedSquare = null; clearMyHighlights(); } } }
+                },
+                pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+            });
+            startMyGameTimer(); updateMyTimerDisplay();
+        });
+        
+        function clearMyHighlights() { $('#myBoard .square-55d63').css('box-shadow','').css('border',''); }
+        function handleMyMove(sessionId, boardId, source, target) { const move = myGame.move({ from: source, to: target, promotion: 'q' }); if (move === null) return 'snapback'; const now = Date.now(); const elapsed = now - myLastMoveTime; myBlackTime -= elapsed; myBlackTime += 2000; myLastMoveTime = now; myCurrentTurn = 'w'; updateMyTimerDisplay(); socket.emit('simulMove', { sessionId, boardId, move }); }
+        function startMyGameTimer() { if (myGameTimerInterval) clearInterval(myGameTimerInterval); myLastMoveTime = Date.now(); myGameTimerInterval = setInterval(() => { if (!myBoardId) return; const now = Date.now(); const elapsed = now - myLastMoveTime; if (myCurrentTurn === 'w') myWhiteTime = Math.max(0, myWhiteTime - elapsed); else myBlackTime = Math.max(0, myBlackTime - elapsed); myLastMoveTime = now; updateMyTimerDisplay(); if (myWhiteTime <= 0 || myBlackTime <= 0) clearInterval(myGameTimerInterval); }, 100); }
+        function updateMyTimerDisplay() { $('#whiteTimerDisplay').text(formatTime(myWhiteTime)); $('#blackTimerDisplay').text(formatTime(myBlackTime)); if (myCurrentTurn === 'w') { $('#turnIndicator').removeClass('black-turn').addClass('white-turn'); $('#whiteTimerDisplay').css('color','#61dafb'); $('#blackTimerDisplay').css('color','#fff'); } else { $('#turnIndicator').removeClass('white-turn').addClass('black-turn'); $('#blackTimerDisplay').css('color','#61dafb'); $('#whiteTimerDisplay').css('color','#fff'); } }
+        
+        socket.on('simulTimerUpdate', function(data) { if (data.boardId === myBoardId) { myWhiteTime = data.whiteTime; myBlackTime = data.blackTime; myCurrentTurn = data.turn; myLastMoveTime = Date.now(); updateMyTimerDisplay(); } });
+        socket.on('simulBoardUpdated', function(data) {
+            const board = currentBoards.find(b => b.boardId === data.boardId);
+            if (board) { board.fen = data.fen; board.whiteTime = data.whiteTime; board.blackTime = data.blackTime; board.turn = data.turn; board.moveCount = data.moveCount; if (boardInstances[data.boardId]) try { boardInstances[data.boardId].position(data.fen); } catch(e) {} const td = document.getElementById(`timers-${data.boardId}`); if (td) td.innerHTML = `<span class="timer-white ${data.turn==='w'?'timer-active':''}">⬜ ${formatTime(data.whiteTime)}</span><span class="timer-black ${data.turn==='b'?'timer-active':''}">⬛ ${formatTime(data.blackTime)}</span>`; }
+            if (data.boardId === myBoardId && myBoard) { if (data.move && data.playerColor === 'w') { try { myGame.move(data.move); } catch(e) { myGame.load(data.fen); } } else myGame.load(data.fen); myBoard.position(data.fen); myWhiteTime = data.whiteTime; myBlackTime = data.blackTime; myCurrentTurn = data.turn; myLastMoveTime = Date.now(); updateMyTimerDisplay(); }
+        });
+        socket.on('simulBoardEnded', function(data) {
+            if (data.boardId === myBoardId) { if (myGameTimerInterval) clearInterval(myGameTimerInterval); let msg = '🏁 Game berakhir!\n\n'; if (data.result.status === 'checkmate') msg += data.result.winner === 'WIDHYSIGMA' ? 'Master menang!' : 'Anda menang!'; else if (data.result.status === 'timeout') msg += data.result.winner === 'WIDHYSIGMA' ? 'Master menang (waktu)!' : 'Anda menang (waktu)!'; else if (data.result.status === 'resign') msg += 'Anda menyerah.'; else msg += 'Draw!'; alert(msg); setTimeout(() => location.reload(), 2000); }
+            $(`#board-${data.boardId}`).fadeOut(500, function() { $(this).remove(); currentBoards = currentBoards.filter(b => b.boardId !== data.boardId); updateCarousel(); });
+        });
+        socket.on('simulEnded', function(data) { if (myGameTimerInterval) clearInterval(myGameTimerInterval); alert(data.message); setTimeout(() => location.reload(), 3000); });
+        socket.on('error', function(data) { alert('⚠️ ' + data.message); switchMode('watch'); });
+        function resignGame() { if (confirm('Apakah Anda yakin ingin menyerah?')) socket.emit('resignSimulBoard', { boardId: myBoardId }); }
+        function formatTime(ms) { if (ms <= 0) return '0:00'; const s = Math.ceil(ms / 1000); return `${Math.floor(s/60)}:${(s%60).toString().padStart(2,'0')}`; }
+        document.addEventListener('keydown', function(e) { if (currentMode === 'watch') { if (e.key === 'ArrowLeft') previousBoard(); else if (e.key === 'ArrowRight') nextBoard(); } });
+        window.addEventListener('beforeunload', function() { if (watchTimersInterval) clearInterval(watchTimersInterval); if (myGameTimerInterval) clearInterval(myGameTimerInterval); });
+    </script>
+</body>
+</html>
